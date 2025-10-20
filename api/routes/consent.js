@@ -28,7 +28,7 @@ router.post("/accept", requireAuth, validate(acceptSchema), async (req, res, nex
       [u, version, "ACCEPT", req.headers["user-agent"] || "", req.ip]
     );
 
-    // Re-emitir o token já com consent=true
+
     const payload = { sub: u, role: res.locals.user.role, consent: true };
     const token = jwt.sign(payload, process.env.JWT_SECRET, {
       expiresIn: process.env.JWT_EXP || "15m",
@@ -53,7 +53,7 @@ router.post("/accept", requireAuth, validate(acceptSchema), async (req, res, nex
     res.cookie("access_token", token, cookieOpts);
 
     const body = { ok: true };
-    if (!isProd) body.token = token; // em dev devolve token no corpo
+    if (!isProd) body.token = token;
     return res.json(body);
   } catch (e) {
     next(e);
@@ -74,7 +74,7 @@ router.post("/revoke", requireAuth, async (_req, res, next) => {
       [u, "", "REVOKE"]
     );
 
-    // Reemite o token sem consent
+
     const payload = { sub: u, role: res.locals.user.role, consent: false };
     const token = jwt.sign(payload, process.env.JWT_SECRET, {
       expiresIn: process.env.JWT_EXP || "15m",

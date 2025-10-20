@@ -4,13 +4,13 @@ import { pool } from "../db.js";
 export function requireAuth(req, res, next) {
   let token = null;
 
-  // 1) Bearer <token> (Postman / front)
+
   const auth = req.headers.authorization || req.headers.Authorization;
   if (auth && auth.startsWith("Bearer ")) {
     token = auth.slice(7);
   }
 
-  // 2) Cookie (browser / Postman cookie jar)
+
   if (!token && req.cookies?.access_token) {
     token = req.cookies.access_token;
   }
@@ -25,7 +25,7 @@ export function requireAuth(req, res, next) {
     res.locals.user = {
       userId: payload.sub,
       role: payload.role,
-      // deixe esse campo informativo; a checagem verdadeira é no DB (requireConsent)
+
       consentAccepted: !!payload.consent
     };
     return next();
@@ -50,7 +50,7 @@ export async function requireConsent(_req, res, next) {
   }
 }
 
-// Mantém se você usar RBAC
+
 export const requireRole = (...roles) => (_req, res, next) => {
   const u = res.locals.user;
   if (!u || !roles.includes(u.role)) return res.status(403).json({ error: "FORBIDDEN" });

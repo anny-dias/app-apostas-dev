@@ -1,9 +1,12 @@
 
-# App Apostas — Segurança CI/CD (SAST + SCA + DAST)
 
-Este repositório demonstra uma pipeline de segurança **completa** para a sprint de Cybersecurity, utilizando as ferramentas **Semgrep**, **OWASP Dependency-Check**, **Snyk**, **OWASP ZAP** e **Nikto** para identificar vulnerabilidades em tempo real, desde o código-fonte até a aplicação em execução.
 
-A pipeline cobre **SAST** (análise estática), **SCA** (análise de dependências), **DAST** (testes dinâmicos) e integra essas ferramentas ao seu **CI/CD pipeline**. Ela também inclui **gates de segurança** e **notificações** via Slack.
+
+# App de Apostas Responsáveis — DevSecOps + LGPD
+
+MVP que **detecta risco de aposta compulsiva** (ML), **inibe** comportamentos nocivos (intervenções) e **oferece suporte**.
+O projeto aplica **SSDLC automatizado**, **gestão contínua de vulnerabilidades** e **LGPD por padrão** (consent gate, segregação PII/CORE).
+
 
 ## Colaboradores
 - **ANNY CAROLINA ANDRADE DIAS** - RM:98295
@@ -12,164 +15,351 @@ A pipeline cobre **SAST** (análise estática), **SCA** (análise de dependênci
 - **PEDRO EMERICI GAVA** - RM:551043
 - **PEDRO HENRIQUE MENEZES** - RM:97432
 
----
-
-## Ferramentas Utilizadas
-- **SAST**: Semgrep (análise estática de código).
-- **SCA**: OWASP Dependency-Check, Snyk (verificação de dependências).
-- **DAST**: OWASP ZAP, Nikto (testes dinâmicos).
-- **CI/CD**: GitHub Actions.
-- **Notificação**: Slack (opcional).
 
 ---
 
-## Funcionalidades da Pipeline
-
-### 1. **SAST (Semgrep)**
-- Análise estática do código com **Semgrep**.
-- Detecta vulnerabilidades como **injeção de código (SQL, XSS)**, **uso inseguro de funções**, **falhas de autenticação**, **exposição de dados sensíveis**.
-- Relatório gerado automaticamente, com vulnerabilidades classificadas por severidade e recomendações de correção.
-- **Gate**: Bloqueia merge caso haja achados críticos (`error`).
-
-### 2. **SCA (Dependency-Check + Snyk)**
-- **OWASP Dependency-Check** verifica vulnerabilidades nas dependências do projeto (bibliotecas de terceiros).
-- **Snyk** (opcional) pode ser integrado para uma análise mais detalhada de CVEs.
-- Relatório gerado automaticamente com sugestões de atualização e plano de ação.
-- **Gate**: Bloqueia merge caso haja **CRITICAL** ou **HIGH** CVEs.
-
-### 3. **DAST (ZAP + Nikto)**
-- **OWASP ZAP** e **Nikto** são usados para testar a aplicação em execução no ambiente de staging.
-- Testa falhas como **autenticação**, **exposição de dados via endpoints**, **configurações inseguras**, **comportamentos inesperados sob carga**.
-- Relatório gerado automaticamente com evidências de vulnerabilidades exploráveis, incluindo payloads utilizados e sugestões de mitigação.
-- **Gate**: Bloqueia deploy caso haja **High** no ZAP.
-
-### 4. **Integração e Monitoramento no CI/CD**
-- Gatilhos automáticos para cada commit ou push em **main** ou **develop**.
-- Notificação em tempo real via **Slack** (opcional).
-- **Dashboards** com relatórios contínuos de segurança.
-- **Bloqueio de deploy** em caso de vulnerabilidades críticas (SAST, SCA, DAST).
+## Conteúdo
+- [Arquitetura](#arquitetura)
+- [Pré-requisitos](#pré-requisitos)
+- [Subir com Docker (modo desenvolvimento)](#subir-com-docker-modo-desenvolvimento)
+- [Desenvolvimento local (API/ML)](#desenvolvimento-local-apiml)
+- [Banco de dados](#banco-de-dados)
+- [Variáveis de ambiente](#variáveis-de-ambiente)
+- [Fluxo de uso (Postman/Insomnia)](#fluxo-de-uso-postmaninsomnia)
+- [Segurança (SSDLC)](#segurança-ssdlc)
+- [CI/CD (GitHub Actions)](#cicd-github-actions)
+- [LGPD: Documentos e Conformidade](#lgpd-documentos-e-conformidade)
+- [Estrutura do repositório](#estrutura-do-repositório)
+- [Solução de problemas](#solução-de-problemas)
+- [Licenças](#licenças)
+- [Contribuição](#contribuição)
 
 ---
 
-## Como Rodar a Pipeline (Passo a Passo)
+## Arquitetura
 
-### 1. **Configuração Inicial**
+```
 
-#### a) Subir o Repositório
-1. **Crie um repositório GitHub** ou use um repositório existente.
-2. Faça **upload do conteúdo do ZIP** no repositório.
-   - Você pode usar a interface web do GitHub ou um cliente Git para fazer isso.
+app-apostas/
+├─ api/ (Node/Express) → gateway, JWT, consent gate, validações Zod
+├─ ml/  (Flask)        → endpoint /score (risco LOW/MED/HIGH) sem PII
+├─ db   (PostgreSQL)   → schemas core.* e pii.* (segregação)
+└─ CI   (GitHub Actions)→ testes + SAST (Semgrep) + SCA (Trivy) + DAST (ZAP)
 
-#### b) Configurar Secrets no GitHub
-1. **Slack Webhook URL** (opcional):
-   - Vá em **Settings → Secrets and variables → Actions → New repository secret**.
-   - Nomeie como `SLACK_WEBHOOK_URL` e adicione a URL do webhook do Slack (necessário para notificações).
-
-2. **Snyk Token** (opcional para SCA):
-   - Crie uma conta no [Snyk](https://snyk.io/), gere um token de API.
-   - Vá em **Settings → Secrets and variables → Actions → New repository secret**.
-   - Nomeie como `SNYK_TOKEN` e adicione o token gerado.
-
-3. **Configuração do GitHub Actions**:
-   - O arquivo `.github/workflows/security-ci-cd.yml` contém a configuração da pipeline de segurança.
-   - Ele é responsável por rodar as ferramentas **Semgrep**, **OWASP Dependency-Check**, **Snyk** e **OWASP ZAP + Nikto**.
-
-#### c) Configurar o Ambiente de Staging
-O arquivo `iac/docker-compose.staging.yml` sobe um ambiente **staging** com uma aplicação demo (em execução na porta `8080`).
-
-1. Certifique-se de que o endpoint `GET /health` da sua aplicação retorna **status 200**.
-   - Isso é necessário para o **healthcheck** na pipeline de deploy.
-
-### 2. **Rodar o CI/CD no GitHub Actions**
-1. Faça **push** ou **crie um PR** em **main** ou **develop**.
-2. O GitHub Actions executará automaticamente a pipeline configurada:
-   - **SAST** (Semgrep)
-   - **SCA** (Dependency-Check + Snyk)
-   - **Deploy Staging** (via Docker Compose)
-   - **DAST** (ZAP + Nikto)
-3. Caso as ferramentas detectem vulnerabilidades **CRITICAL/HIGH**, o pipeline falhará.
-4. Notificações serão enviadas ao Slack (se configurado).
-
----
-
-## Como Rodar Localmente
-
-### 1. **Instalar o Semgrep (para SAST)**
-
-```bash
-# Instalar via pipx (recomendado)
-pipx install semgrep
-
-# Ou via pip
-pip install semgrep
 ````
 
-Para rodar a análise localmente, use o comando:
+**Segregação de dados**
+- `pii.users_pii` (apenas e-mail/identificadores pessoais).
+- `core.users`, `core.behaviors`, `core.risk_scores`, `core.consent_log` (sem PII).
+- **Consent gate** obrigatório **antes** de `/behavior/ingest`.
+
+---
+
+## Pré-requisitos
+
+- **Docker Desktop**
+- **Git**
+- (Opcional) **Node.js 20 LTS**, **Python 3.11**, **Postman/Insomnia**
+
+---
+
+## Subir com Docker (modo desenvolvimento)
+
+Na **raiz** do repositório:
 
 ```bash
-semgrep --config "p/ci" --config "p/secrets" --config ".semgrep.yml" --error
+docker compose up -d
+
+# criar schemas e tabelas (ajuste o nome do container se necessário)
+docker exec -i rb-db psql -U app -d rb < ./api/sql/001_init.sql
+
+# checagens de saúde
+curl http://localhost:8080/health   # API -> {"ok":true}
+curl http://localhost:8000/health   # ML  -> {"ok":true}
+````
+
+**Portas expostas**
+
+* API: `http://localhost:8080`
+* ML: `http://localhost:8000`
+* DB: `localhost:5432` (user/pass: `app` / `app`, db: `rb`)
+
+---
+
+## Desenvolvimento local (API/ML)
+
+### API (Node/Express)
+
+```bash
+cd api
+npm ci || npm i
+npm start          # http://localhost:8080
+npm test           # Jest
 ```
 
-### 2. **Instalar o Dependency-Check (para SCA)**
+### ML (Flask)
 
 ```bash
-docker run --rm -v "$PWD:/src" owasp/dependency-check:latest \
-  --scan /src/src --format "HTML,JSON" --out /src/docs
-```
-
-### 3. **Rodar OWASP ZAP e Nikto (para DAST)**
-
-Para rodar **localmente** o ZAP (baseline scan), use:
-
-```bash
-docker run --rm -t owasp/zap2docker-stable zap-baseline.py \
-  -t http://localhost:8080 -a -m 10 -r zap_local.html -J zap_local.json
-```
-
-Para rodar **Nikto** localmente, use:
-
-```bash
-docker run --rm sullo/nikto -host http://localhost:8080 -output nikto.txt -Display V
+cd ml
+python -m pip install -r requirements.txt
+python app.py      # http://localhost:8000
+python -m pytest -q
 ```
 
 ---
 
-## Estrutura de Diretórios
+## Banco de dados
 
-```
-.github/workflows/        # Workflows do GitHub Actions (SAST, SCA, DAST)
-iac/                     # Infraestrutura como código (Docker Compose para Staging)
-docs/                    # Relatórios e evidências geradas
-src/                     # Código fonte do projeto (exemplo demo.js/demo.py)
-sonar-project.properties # Configuração opcional para SonarCloud
-.semgrep.yml             # Regras customizadas do Semgrep
-.semgrepignore           # Arquivos ignorados pelo Semgrep
-SECURITY.md              # Política de segurança
-SECURITY_POLICY.yml      # Políticas de segurança (gates)
-CONSENT.md               # Consentimento para testes
-CODEOWNERS               # Arquivos/funcionalidades responsáveis
+* Script de criação: `api/sql/001_init.sql`
+* Schemas: `core` (sem PII) e `pii` (PII mínima)
+* Índices e função de expurgo (ex.: `core.purge_old_behavior`) para retenção
+
+**Conectar no container**
+
+```bash
+docker exec -it rb-db psql -U app -d rb
 ```
 
 ---
 
-## Relatórios e Notificações
+## Variáveis de ambiente
 
-1. **Relatórios de SAST**: Você pode visualizar os alertas no GitHub em **Security → Code scanning alerts**.
-2. **Relatórios de SCA**: Os relatórios de **Dependency-Check** são gerados no formato **HTML** e **JSON**, disponíveis como artefatos de cada execução.
-3. **Relatórios de DAST**: **ZAP** e **Nikto** geram relatórios **HTML** e **JSON**, também disponíveis como artefatos de execução.
-4. **Notificação no Slack**: Caso você tenha configurado o webhook do Slack, será enviado um resumo do status da execução da pipeline.
+A API usa `.env` (veja `api/.env.example`) ou as variáveis definidas no `docker-compose.yml`.
+
+```ini
+PORT=8080
+DB_HOST=db
+DB_PORT=5432
+DB_USER=app
+DB_PASS=app
+DB_NAME=rb
+
+JWT_SECRET=change_me
+JWT_ISS=rb-app
+JWT_AUD=rb-users
+JWT_EXP=15m
+
+ML_URL=http://ml:8000
+
+NODE_ENV=development
+COOKIE_SECURE=false
+# COOKIE_DOMAIN=seu-dominio (defina apenas em produção)
+```
+
+**Produção**: use `NODE_ENV=production`, `COOKIE_SECURE=true`, defina `COOKIE_DOMAIN` (se aplicável) e habilite HTTPS/TLS no reverso.
 
 ---
 
-## Conclusão
+## Fluxo de uso (Postman/Insomnia)
 
-Este repositório oferece uma integração **completa** para garantir a segurança do código, dependências e aplicação em execução, utilizando ferramentas amplamente reconhecidas no setor de **segurança de software**. É uma ótima base para implementar práticas de **DevSecOps** em projetos que buscam garantir a segurança desde o início.
+Em dev, o login retorna token no corpo (além do cookie).
+Envie `Authorization: Bearer <token>` nas rotas autenticadas.
 
-Caso tenha qualquer dúvida ou queira personalizar mais ainda, sinta-se à vontade para me chamar!
+### Registrar
+
+```http
+POST http://localhost:8080/auth/register
+Content-Type: application/json
+
+{ "email": "a@a.com", "password": "12345678" }
+```
+
+### Login
+
+```http
+POST http://localhost:8080/auth/login
+Content-Type: application/json
+
+# resposta (dev):
+{ "ok": true, "token": "<JWT>" }
+```
+
+### Aceitar consentimento
+
+```http
+POST http://localhost:8080/consent/accept
+Authorization: Bearer <JWT>
+Content-Type: application/json
+
+{ "version": "v1.0" }
+```
+
+> Observação: após aceitar o consentimento, faça login novamente se a aplicação emitir um novo token com o claim de consent.
+
+### Ingerir comportamento
+
+```http
+POST http://localhost:8080/behavior/ingest
+Authorization: Bearer <JWT>
+Content-Type: application/json
+
+{
+  "sessions_per_week": 5,
+  "avg_bet": 30,
+  "session_minutes": 60,
+  "chase_losses": false
+}
+```
+
+**Resposta**
+
+```json
+{ "ok": true, "score": { "score": 0.123, "level": "LOW|MED|HIGH" } }
+```
+
+**Erros esperados**
+
+* **401 UNAUTHENTICATED** → faça login / envie Bearer.
+* **403 CONSENT_REQUIRED** → aceite `/consent/accept` e refaça login (se necessário).
 
 ---
 
-**Licenças e Dados**
+## Segurança (SSDLC)
 
-* Código: Licença **MIT/Apache/BSD**.
-* Dados: Utilize **CC0/CC BY**. Certifique-se de **anonimizar dados pessoais**.
+**Pre-commit**: gitleaks, end-of-file-fixer, trailing-whitespace.
+
+```bash
+python -m pip install pre-commit
+python -m pre_commit install
+python -m pre_commit run -a
+```
+
+**SAST (CI)**: Semgrep
+
+* Regras OWASP Top 10
+* `.semgrep/lgpd.yml` (impede remover `requireConsent`)
+* `.semgrep/jwt.yml` (garante claims `exp/iss/aud`)
+
+**SCA (CI)**: Trivy (filesystem) com gate em `CRITICAL,HIGH`.
+
+**DAST (CI)**: ZAP Baseline contra a API (relatório HTML como artefato).
+
+**Dependabot**: atualizações diárias (`npm`, `pip`, `docker`).
+
+**Políticas**: `SECURITY.md` com SLAs e processo de triagem.
+
+---
+
+## CI/CD (GitHub Actions)
+
+Arquivo: `.github/workflows/ci.yml`
+
+**Jobs**
+
+1. `unit-sast-sca`
+
+   * Testes: API (Jest) e ML (Pytest)
+   * Semgrep (OWASP + LGPD/JWT) — gera SARIF
+   * Trivy FS — gate em severidades `CRITICAL,HIGH`
+2. `build-and-dast` (depende do 1)
+
+   * Build das imagens
+   * Sobe stack efêmera (DB/ML/API)
+   * ZAP Baseline — relatório publicado como artefato
+
+**Demonstração de gate**
+Em uma branch de teste, remova `requireConsent` na rota `/behavior/ingest` e abra PR → o job de Semgrep falhará com a regra `lgpd-consent-bypass`.
+
+---
+
+## LGPD: Documentos e Conformidade
+
+* `docs/lgpd/privacy-notice.md` — Aviso de Privacidade (versão/data).
+* `docs/lgpd/records.md` — ROPA (operações, base legal, retenção).
+* `docs/lgpd/dpia.md` — RIPD/DPIA (riscos, salvaguardas, evidências).
+* `data/DATA-LICENSE` — Licença dos dados (CC0) e instruções para dados de terceiros.
+
+**Controles implementados**
+
+* Consentimento obrigatório antes da coleta.
+* Segregação PII/CORE no banco.
+* Logs de consentimento (`core.consent_log`).
+* Retenção/expurgo (ex.: 180 dias para telemetria/scores).
+
+---
+
+## Estrutura do repositório
+
+```
+.
+├─ LICENSE
+├─ SECURITY.md
+├─ .pre-commit-config.yaml
+├─ .semgrep/
+│  ├─ lgpd.yml
+│  └─ jwt.yml
+├─ .github/workflows/ci.yml
+├─ docker-compose.yml
+├─ data/
+│  ├─ synthetic/
+│  └─ DATA-LICENSE
+├─ docs/
+│  ├─ lgpd/
+│  │  ├─ privacy-notice.md
+│  │  ├─ records.md
+│  │  └─ dpia.md
+│  └─ report/
+├─ api/
+│  ├─ Dockerfile
+│  ├─ .env.example
+│  ├─ index.js
+│  ├─ app.js
+│  ├─ db.js
+│  ├─ routes/
+│  ├─ middlewares/
+│  ├─ tests/
+│  └─ sql/001_init.sql
+└─ ml/
+   ├─ Dockerfile
+   ├─ app.py
+   ├─ requirements.txt
+   └─ tests/
+```
+
+---
+
+## Solução de problemas
+
+**`docker compose up -d` acusa erro de rede**
+
+```bash
+docker system prune -f
+docker builder prune -f
+docker pull postgres:16-alpine
+```
+
+**API não conecta ao DB**
+
+* Garanta `DB_HOST=db` (em Docker) e rode o `001_init.sql`.
+
+**401/403 nas rotas**
+
+* Envie `Authorization: Bearer <token>` do `/auth/login`.
+* Aceite `/consent/accept` e refaça login se a aplicação exigir novo token.
+
+**`pre-commit` não encontrado**
+
+```bash
+python -m pip install pre-commit
+python -m pre_commit install
+python -m pre_commit run -a
+```
+
+---
+
+## Licenças
+
+* **Código**: MIT (`LICENSE`)
+* **Dados**: CC0 por padrão (`data/DATA-LICENSE`).
+  Dados de terceiros devem manter a licença original (ex.: CC BY).
+
+---
+
+## Contribuição
+
+* Leia `CODE_OF_CONDUCT.md` e `SECURITY.md`.
+* Use feature branches + PRs.
+* Commits assinados (**Verified**) são recomendados.
+
+```
+```

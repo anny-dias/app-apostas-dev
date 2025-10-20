@@ -45,7 +45,7 @@ router.post(
         [u, data.score, data.level]
       );
 
-      // Intervenção: front pode ler 'level' e aplicar inibição/suporte
+
       res.json({ ok: true, score: data });
     } catch (e) {
       next(e);

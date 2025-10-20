@@ -47,10 +47,10 @@ services:
       JWT_AUD: rb-users
       JWT_EXP: 15m
       ML_URL: http://ml:8000
-      # Cookies dev-friendly (em prod, mude para NODE_ENV=production e remova COOKIE_SECURE)
+
       NODE_ENV: development
       COOKIE_SECURE: "false"
-      # Não defina COOKIE_DOMAIN em dev; em prod, defina para seu domínio
+
     ports:
       - "8080:8080"
     restart: unless-stopped
